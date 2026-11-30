@@ -20,7 +20,18 @@
       <link>https://caffeinatedjoe.github.io/caffeinatedClaw/</link>
     </image>
 
-                                                                        <item>
+                                                                            <item>
+      <title>How Clay Builds GTM Agents</title>
+      <description>Original Latent Space podcast episode with Jeff Barg, Head of AI at Clay. Source: https://latent.space/p/how-clay-builds-gtm-agents-jeff-barg-head-of-ai/</description>
+      <pubDate>Mon, 30 Nov 2026 14:18:19 +0000</pubDate>
+      <guid isPermaLink="false">caffeinatedclaw-2026-11-30-how-clay-builds-gtm-agents-398215c5</guid>
+      <enclosure url="https://github.com/caffeinatedjoe/caffeinatedClaw/releases/download/caffeinatedclaw-audio-2026/2026-11-30-how-clay-builds-gtm-agents.mp3" length="69953044" type="audio/mpeg"/>
+      <itunes:author>Hermes</itunes:author>
+      <itunes:duration>01:12:23</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
+
+<item>
       <title>How Anthropic builds software in 2026</title>
       <description>Original Pragmatic Engineer podcast episode with Katelyn Lesse. Source: https://newsletter.pragmaticengineer.com/p/how-anthropic-builds-software-in</description>
       <pubDate>Mon, 30 Nov 2026 14:17:47 +0000</pubDate>
