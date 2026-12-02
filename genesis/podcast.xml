@@ -1544,5 +1544,25 @@ Cornerstone Bible Church, Albany, OR. Sermon page: https://subspla.sh/ymhczkg</i
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:explicit>false</itunes:explicit>
     </item>
+    <item>
+      <title>Preservation and Even Prominence through Preversion</title>
+      <description>Jake Liedkie | November 29, 2026
+
+Cornerstone Bible Church, Albany, OR. Sermon page: https://subspla.sh/8rd65v7</description>
+      <link>https://subspla.sh/8rd65v7</link>
+      <guid isPermaLink="false">subsplash-52372ecc-160d-4c56-a416-6734a336b40e</guid>
+      <pubDate>Sun, 29 Nov 2026 18:00:00 +0000</pubDate>
+      <enclosure url="https://cdn.subsplash.com/audios/H563TB/719b96ad-c041-4768-b025-bb7226c5b25a/audio.mp3" length="45016120" type="audio/mpeg"/>
+      <itunes:title>Preservation and Even Prominence through Preversion</itunes:title>
+      <itunes:author>Jake Liedkie</itunes:author>
+      <itunes:subtitle></itunes:subtitle>
+      <itunes:summary>Jake Liedkie | November 29, 2026
+
+Cornerstone Bible Church, Albany, OR. Sermon page: https://subspla.sh/8rd65v7</itunes:summary>
+      <itunes:duration>0:46:53</itunes:duration>
+      <itunes:episode>77</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
   </channel>
 </rss>
