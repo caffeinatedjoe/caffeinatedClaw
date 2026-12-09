@@ -1564,5 +1564,25 @@ Cornerstone Bible Church, Albany, OR. Sermon page: https://subspla.sh/8rd65v7</i
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:explicit>false</itunes:explicit>
     </item>
+    <item>
+      <title>The Lord is with Joseph in Eqypt</title>
+      <description>Jake Liedkie | December 6, 2026
+
+Cornerstone Bible Church, Albany, OR. Sermon page: https://subspla.sh/v9j7hwm</description>
+      <link>https://subspla.sh/v9j7hwm</link>
+      <guid isPermaLink="false">subsplash-f4c153cc-868b-45b1-abad-2e46056e2383</guid>
+      <pubDate>Sun, 06 Dec 2026 18:00:00 +0000</pubDate>
+      <enclosure url="https://cdn.subsplash.com/audios/H563TB/1803936b-6c94-43d2-a46d-3d23823b0e49/audio.mp3" length="50452934" type="audio/mpeg"/>
+      <itunes:title>The Lord is with Joseph in Eqypt</itunes:title>
+      <itunes:author>Jake Liedkie</itunes:author>
+      <itunes:subtitle></itunes:subtitle>
+      <itunes:summary>Jake Liedkie | December 6, 2026
+
+Cornerstone Bible Church, Albany, OR. Sermon page: https://subspla.sh/v9j7hwm</itunes:summary>
+      <itunes:duration>0:52:33</itunes:duration>
+      <itunes:episode>78</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
   </channel>
 </rss>
