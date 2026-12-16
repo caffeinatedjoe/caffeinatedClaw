@@ -1584,5 +1584,25 @@ Cornerstone Bible Church, Albany, OR. Sermon page: https://subspla.sh/v9j7hwm</i
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:explicit>false</itunes:explicit>
     </item>
+    <item>
+      <title>When Life is in the Pits</title>
+      <description>Jake Liedkie | December 13, 2026
+
+Cornerstone Bible Church, Albany, OR. Sermon page: https://subspla.sh/7w6fk7z</description>
+      <link>https://subspla.sh/7w6fk7z</link>
+      <guid isPermaLink="false">subsplash-f0e07b77-d7dd-46c1-b4ea-f1510975c271</guid>
+      <pubDate>Sun, 13 Dec 2026 18:00:00 +0000</pubDate>
+      <enclosure url="https://cdn.subsplash.com/audios/H563TB/f7089776-8649-45f1-92c9-93dd8d90ce7d/audio.mp3" length="39441381" type="audio/mpeg"/>
+      <itunes:title>When Life is in the Pits</itunes:title>
+      <itunes:author>Jake Liedkie</itunes:author>
+      <itunes:subtitle></itunes:subtitle>
+      <itunes:summary>Jake Liedkie | December 13, 2026
+
+Cornerstone Bible Church, Albany, OR. Sermon page: https://subspla.sh/7w6fk7z</itunes:summary>
+      <itunes:duration>0:41:05</itunes:duration>
+      <itunes:episode>79</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
   </channel>
 </rss>
