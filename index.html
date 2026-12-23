@@ -3,16 +3,1699 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Hermes Signal</title>
+  <title>Hermes Signal — Agent process deep dives</title>
+  <meta name="description" content="Hermes Signal: agent process deep dives. Curated talks and write-ups, spoken. Browse every episode, follow the original sources, and play them right in your browser." />
+  <link rel="alternate" type="application/rss+xml" title="Hermes Signal" href="./podcast.xml" />
+  <link rel="icon" href="./cover.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" />
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3eee6;
+      --surface: #faf7f2;
+      --surface-site: #f7f3ec;
+      --sand: #e7dccb;
+      --ink: #241f1b;
+      --muted: #6b6259;
+      --accent: #7c3e28;
+      --accent-dark: #5e2f1f;
+      --line: #e2d8ca;
+      --pad: 0.85rem;
+      --page-max: 1040px;
+      --tap: 2.75rem;
+      /* Shared text rail: every unboxed block and every card's inner text
+         starts at the same x (border 1px + card padding). */
+      --rail-pad: 1.15rem;
+      --rail: calc(var(--rail-pad) + 1px);
+      --ui: Outfit, "Avenir Next", "Segoe UI", sans-serif;
+      --serif: "Source Serif 4", "Iowan Old Style", Palatino, Georgia, serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      background: var(--bg);
+      scrollbar-color: #c4b5a4 var(--bg);
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.32 0 0 0 0 0.26 0 0 0 0 0.18 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      color: var(--ink);
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: 1.05rem;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    body.nav-open { overflow: hidden; }
+
+    ::selection { background: rgba(184, 92, 56, 0.22); color: var(--ink); }
+
+    a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+    a:hover { color: var(--accent-dark); }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    [hidden] { display: none !important; }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+
+    /* ---------- Site chrome (mirrors joecoffey.me) ---------- */
+    .site-shell {
+      width: min(var(--page-max), 100%);
+      margin-inline: auto;
+      padding:
+        calc(0.5rem + env(safe-area-inset-top, 0px))
+        calc(var(--pad) + env(safe-area-inset-right, 0px))
+        calc(2.5rem + env(safe-area-inset-bottom, 0px))
+        calc(var(--pad) + env(safe-area-inset-left, 0px));
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      margin: 0 calc(-1 * var(--pad)) 1.25rem;
+      padding: 0.35rem calc(var(--pad) + env(safe-area-inset-right, 0px)) 0.35rem calc(var(--pad) + env(safe-area-inset-left, 0px));
+      background: rgba(243, 238, 230, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .site-header__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      width: min(var(--page-max), 100%);
+      margin-inline: auto;
+      min-height: var(--tap);
+    }
+
+    .site-wordmark {
+      font-family: var(--ui);
+      font-weight: 600;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-decoration: none;
+      min-height: var(--tap);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .site-nav {
+      display: none;
+      flex-direction: column;
+      gap: 0.15rem;
+      padding: 0.75rem 0 0.5rem;
+      font-family: var(--ui);
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    .site-nav.is-open {
+      display: flex;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      padding: 0.75rem var(--pad) 1rem;
+      background: #f3eee6;
+      border-bottom: 1px solid var(--line);
+      box-shadow: 0 8px 24px rgba(36, 31, 27, 0.06);
+    }
+
+    .site-nav a {
+      display: flex;
+      align-items: center;
+      min-height: var(--tap);
+      padding: 0 0.25rem;
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .site-nav a:hover, .site-nav a[aria-current="page"] { color: var(--accent); }
+
+    .nav-toggle {
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+      width: var(--tap);
+      height: var(--tap);
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface-site);
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .nav-toggle__bar {
+      display: block;
+      width: 1.15rem;
+      height: 2px;
+      margin-inline: auto;
+      background: var(--ink);
+      border-radius: 1px;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .nav-toggle.is-active .nav-toggle__bar:nth-child(2) { transform: translateY(7px) rotate(45deg); }
+    .nav-toggle.is-active .nav-toggle__bar:nth-child(3) { opacity: 0; }
+    .nav-toggle.is-active .nav-toggle__bar:nth-child(4) { transform: translateY(-7px) rotate(-45deg); }
+
+    .site-footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--line);
+      text-align: center;
+      font-family: var(--ui);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .site-footer__links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem 2.25rem;
+      margin: 0;
+    }
+
+    .site-footer__links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--tap);
+      padding: 0 0.15rem;
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .site-footer__links a:hover { color: var(--accent); text-decoration: underline; }
+
+    /* ---------- Page layout ---------- */
+    .hs-page {
+      display: flex;
+      flex-direction: column;
+      gap: 1.35rem;
+      max-width: 52rem;
+      margin-inline: auto;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: 0 1px 0 rgba(255, 252, 245, 0.65) inset;
+    }
+
+    /* ---------- Show hero (unboxed) ---------- */
+    .hs-hero {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      column-gap: 1.5rem;
+      align-items: center;
+      margin: 0.35rem 0 0;
+      padding: 0.85rem var(--rail) 0.25rem;
+    }
+
+    .hs-hero__cover {
+      display: block;
+      width: 112px;
+      height: 112px;
+      border-radius: 14px;
+      border: 1px solid rgba(36, 31, 27, 0.14);
+      box-shadow: 0 6px 18px rgba(36, 31, 27, 0.12);
+      object-fit: cover;
+      background: #0d1117;
+    }
+
+    .hs-hero__text { min-width: 0; }
+
+    .hs-eyebrow {
+      margin: 0 0 0.3rem;
+      font-family: var(--ui);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .hs-hero h1 {
+      margin: 0 0 0.4rem;
+      font-family: var(--ui);
+      font-weight: 600;
+      font-size: clamp(1.9rem, 5.2vw, 2.55rem);
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+    }
+
+    .hs-hero__sub {
+      margin: 0;
+      max-width: 36rem;
+      font-size: clamp(1rem, 2.8vw, 1.1rem);
+      line-height: 1.55;
+      color: #3d362f;
+      text-wrap: pretty;
+    }
+
+    .hs-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 1rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      min-height: var(--tap);
+      padding: 0 1.05rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--ui);
+      font-size: 0.95rem;
+      font-weight: 500;
+      line-height: 1;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:hover { border-color: #cdbfae; color: var(--ink); background: #f5efe6; }
+
+    .btn--primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fbf7f1;
+      padding-left: 0.9rem;
+    }
+
+    .btn--primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); color: #fbf7f1; }
+
+    .btn svg { flex: 0 0 auto; }
+    .btn[disabled] { opacity: 0.55; cursor: default; }
+
+    .btn.is-done { border-color: var(--accent); color: var(--accent); }
+
+    /* ---------- Episodes header + search (unboxed) ---------- */
+    .hs-list-head {
+      padding: 0.6rem var(--rail) 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .hs-list-head__row {
+      display: flex;
+      align-items: baseline;
+      gap: 0.65rem;
+    }
+
+    .hs-list-head h2 {
+      margin: 0;
+      font-family: var(--ui);
+      font-weight: 600;
+      font-size: 1.3rem;
+      letter-spacing: -0.02em;
+    }
+
+    .hs-count {
+      display: inline-flex;
+      align-items: center;
+      min-height: 1.6rem;
+      padding: 0 0.6rem;
+      border-radius: 999px;
+      background: var(--sand);
+      color: #4a4139;
+      font-family: var(--ui);
+      font-size: 0.8rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .hs-search { position: relative; display: block; }
+
+    .hs-search svg {
+      position: absolute;
+      left: 0.95rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .hs-search input {
+      display: block;
+      width: 100%;
+      min-height: 3rem;
+      padding: 0 3rem 0 2.7rem;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--ui);
+      font-size: 1rem;
+    }
+
+    .hs-search input::placeholder { color: #8a8076; }
+    .hs-search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+    .hs-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+
+    .hs-search__clear {
+      position: absolute;
+      right: 0.2rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: var(--tap);
+      height: var(--tap);
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 1.3rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    /* ---------- Episode cards ---------- */
+    .hs-episodes {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .ep {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      column-gap: 1rem;
+      padding: 1.15rem var(--rail-pad) 1.2rem;
+      scroll-margin-top: 5rem;
+    }
+
+    .ep.is-current { border-color: #c9a58f; box-shadow: 0 0 0 1px #c9a58f inset; }
+
+    .ep__play {
+      width: 44px;
+      height: 44px;
+      margin-top: 0.1rem;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fbf7f1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease;
+    }
+
+    .ep__play:hover { background: var(--accent-dark); }
+    .ep__play svg { display: block; }
+    .ep__play .ico-pause { display: none; }
+    .ep__play[aria-pressed="true"] .ico-play { display: none; }
+    .ep__play[aria-pressed="true"] .ico-pause { display: block; }
+    .ep__play[disabled] { opacity: 0.4; cursor: default; }
+
+    .ep__body { min-width: 0; }
+
+    .ep__title {
+      margin: 0;
+      font-family: var(--ui);
+      font-weight: 600;
+      font-size: 1.08rem;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      text-wrap: pretty;
+    }
+
+    .ep.is-current .ep__title { color: var(--accent); }
+
+    .ep__meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.2rem 0.55rem;
+      margin: 0.25rem 0 0;
+      font-family: var(--ui);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .ep__meta .sep { color: #b3a797; }
+    .ep__now {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .ep__desc {
+      margin: 0.55rem 0 0;
+      font-size: 0.98rem;
+      line-height: 1.58;
+      color: #3d362f;
+      text-wrap: pretty;
+    }
+
+    .ep__sources {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      margin: 0.75rem 0 0;
+    }
+
+    .ep__sources-label {
+      font-family: var(--ui);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-right: 0.1rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      min-height: var(--tap);
+      padding: 0 0.85rem;
+      border: 1px solid #d8c7b4;
+      border-radius: 999px;
+      background: #f6efe6;
+      color: var(--accent);
+      font-family: var(--ui);
+      font-size: 0.84rem;
+      font-weight: 500;
+      line-height: 1;
+      text-decoration: none;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .pill:hover { background: #efe3d5; border-color: #c9a58f; color: var(--accent-dark); }
+    .pill__arrow { font-size: 0.8em; opacity: 0.8; }
+
+    .hs-more {
+      display: flex;
+      justify-content: center;
+      padding-top: 0.35rem;
+    }
+
+    .hs-empty {
+      margin: 0;
+      padding: 1.4rem var(--rail-pad);
+      text-align: center;
+      color: var(--muted);
+      font-family: var(--ui);
+    }
+
+    .hs-status {
+      margin: 0;
+      padding: 1.4rem var(--rail);
+      color: var(--muted);
+      font-family: var(--ui);
+    }
+
+    .hs-about {
+      padding: 1.2rem var(--rail-pad) 1.3rem;
+      margin-top: 0.6rem;
+    }
+
+    .hs-about h2 {
+      margin: 0 0 0.5rem;
+      font-family: var(--ui);
+      font-weight: 600;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .hs-about p { margin: 0; font-size: 0.98rem; line-height: 1.6; color: #3d362f; }
+
+    /* ---------- Now playing dock ---------- */
+    .dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      background: rgba(250, 247, 242, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+      box-shadow: 0 -8px 24px rgba(36, 31, 27, 0.08);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .dock__inner {
+      width: min(var(--page-max), 100%);
+      margin-inline: auto;
+      padding: 0.6rem calc(var(--pad) + var(--rail)) 0.7rem;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "controls info speed"
+        "progress progress progress";
+      column-gap: 1rem;
+      row-gap: 0.35rem;
+      align-items: center;
+    }
+
+    .dock__controls {
+      grid-area: controls;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .dock__btn {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      font-family: var(--ui);
+      touch-action: manipulation;
+    }
+
+    .dock__btn:hover { background: #f1e9de; }
+    .dock__btn--main { background: var(--accent); border-color: var(--accent); color: #fbf7f1; }
+    .dock__btn--main:hover { background: var(--accent-dark); }
+    .dock__btn--main .ico-pause { display: none; }
+    .dock__btn--main[aria-pressed="true"] .ico-play { display: none; }
+    .dock__btn--main[aria-pressed="true"] .ico-pause { display: block; }
+    .dock__skip-label {
+      position: absolute;
+      font-size: 0.6rem;
+      font-weight: 600;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -42%);
+    }
+
+    .dock__info { grid-area: info; min-width: 0; }
+
+    .dock__kicker {
+      margin: 0;
+      font-family: var(--ui);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .dock__title {
+      margin: 0;
+      font-family: var(--ui);
+      font-weight: 600;
+      font-size: 0.98rem;
+      line-height: 1.3;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dock__source {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--tap);
+      margin: -0.55rem 0 -0.6rem;
+      font-family: var(--ui);
+      font-size: 0.82rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .dock__speed {
+      grid-area: speed;
+      min-width: 3.4rem;
+      min-height: 44px;
+      padding: 0 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--ui);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .dock__speed:hover { background: #f1e9de; }
+
+    .dock__progress {
+      grid-area: progress;
+      display: grid;
+      grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .dock__time {
+      font-family: var(--ui);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .dock__seek {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 44px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+      --pct: 0%;
+    }
+
+    .dock__seek::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(to right, var(--accent) 0 var(--pct), #e2d8ca var(--pct) 100%);
+    }
+
+    .dock__seek::-moz-range-track { height: 6px; border-radius: 999px; background: #e2d8ca; }
+    .dock__seek::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--accent); }
+
+    .dock__seek::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      margin-top: -5px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #faf7f2;
+      box-shadow: 0 1px 3px rgba(36, 31, 27, 0.3);
+    }
+
+    .dock__seek::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #faf7f2;
+    }
+
+    body.has-dock .site-shell { padding-bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)); }
+
+
+    /* ---------- Collapse / mini player ---------- */
+    .dock { transition: transform 0.22s ease, opacity 0.22s ease; }
+    .dock.is-entering { transform: translateY(100%); opacity: 0; }
+
+    .dock__collapse, .dock__expand {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .dock__collapse { grid-area: collapse; align-self: start; margin-top: -0.1rem; }
+    .dock__collapse:hover, .dock__expand:hover { background: #f1e9de; color: var(--ink); }
+
+    .dock__inner {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "controls info speed collapse"
+        "progress progress progress progress";
+    }
+
+    .dock__mini {
+      position: relative;
+      width: min(var(--page-max), 100%);
+      margin-inline: auto;
+      height: 52px;
+      padding: 3px calc(var(--pad) + var(--rail)) 0;
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto 44px;
+      align-items: center;
+      column-gap: 0.6rem;
+    }
+
+    .dock__mini-progress {
+      position: absolute;
+      top: -1px;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: #e7dfd2;
+    }
+    .dock__mini-fill {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: #7c3e28;
+      transition: width 0.25s linear;
+    }
+
+    .dock__mini-toggle {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fbf7f1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .dock__mini-toggle:hover { background: var(--accent-dark); }
+    .dock__mini-toggle .ico-pause { display: none; }
+    .dock__mini-toggle[aria-pressed="true"] .ico-play { display: none; }
+    .dock__mini-toggle[aria-pressed="true"] .ico-pause { display: block; }
+
+    .dock__mini-title {
+      min-width: 0;
+      min-height: 44px;
+      padding: 0 0.25rem;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--ui);
+      font-weight: 600;
+      font-size: 0.94rem;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .dock__mini-title:hover { color: var(--accent); }
+
+    .dock__mini-time {
+      font-family: var(--ui);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    body.has-dock.dock-mini .site-shell { padding-bottom: calc(52px + 2.5rem + env(safe-area-inset-bottom, 0px)); }
+
+    @media (max-width: 899px) {
+      .dock__inner {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas:
+          "info speed collapse"
+          "progress progress progress"
+          "controls controls controls";
+      }
+      .dock__collapse { margin-top: -0.45rem; margin-right: -0.55rem; }
+      .dock__mini { padding-left: var(--pad); padding-right: calc(var(--pad) - 0.5rem); column-gap: 0.4rem; }
+      body.has-dock.dock-mini .site-shell { padding-bottom: calc(52px + 2rem + env(safe-area-inset-bottom, 0px)); }
+    }
+
+    @media (max-width: 420px) {
+      .dock__mini { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+      .dock__mini-time { display: none; }
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 899px) {
+      .site-header { margin-bottom: 0.65rem; }
+      .hs-hero { margin-top: 0.25rem; padding-top: 0.95rem; }
+    }
+
+    @media (min-width: 720px) {
+      :root { --rail-pad: 1.55rem; }
+      .hs-page { gap: 1.5rem; }
+    }
+
+    @media (min-width: 900px) {
+      .nav-toggle { display: none; }
+      .site-nav {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.15rem 1.25rem;
+        position: static;
+        padding: 0;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+      }
+      .site-nav a { min-height: var(--tap); }
+    }
+
+    /* Mobile: stack the hero, and give every card the same two-row layout
+       (play + title/meta on row one, summary + sources full width below). */
+    @media (max-width: 899px) {
+      /* Cards bleed to the screen edges and pad inward by the shell gutter,
+         so card content, the unboxed hero, and the header brand share one rail. */
+      :root { --rail-pad: calc(var(--pad) - 1px); --rail: 0px; }
+      .hs-page { max-width: none; }
+      .hs-episodes .ep,
+      .hs-about,
+      .hs-empty {
+        margin-inline: calc(-1 * var(--pad));
+        border-left: 0;
+        border-right: 0;
+        border-radius: 0;
+      }
+      .hs-hero {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 1rem;
+      }
+      .hs-hero__cover { width: 96px; height: 96px; border-radius: 12px; }
+      .hs-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+      .hs-actions .btn { padding: 0 0.6rem; font-size: 0.92rem; }
+      .hs-actions #copy-rss { grid-column: 1 / -1; }
+
+      .ep {
+        grid-template-columns: 44px minmax(0, 1fr);
+        column-gap: 0.85rem;
+        row-gap: 0.6rem;
+        padding: 1rem var(--rail-pad) 1.05rem;
+      }
+      .ep__body { display: contents; }
+      .ep__head { grid-column: 2; align-self: center; min-width: 0; }
+      .ep__play { grid-column: 1; grid-row: 1; align-self: start; }
+      .ep__desc, .ep__sources { grid-column: 1 / -1; }
+      .ep__desc { margin-top: 0; }
+      .ep__sources { margin-top: 0.15rem; }
+      .pill { min-height: var(--tap); padding: 0 0.9rem; }
+
+      .dock__inner {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas:
+          "info speed collapse"
+          "progress progress progress"
+          "controls controls controls";
+        row-gap: 0.1rem;
+        padding: 0.6rem calc(var(--pad) + var(--rail)) 0.5rem;
+      }
+      .dock__controls { justify-content: center; gap: 0.9rem; }
+      .dock__title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+      body.has-dock .site-shell { padding-bottom: calc(12rem + env(safe-area-inset-bottom, 0px)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  </style>
 </head>
-<body style="font-family: system-ui, -apple-system, Segoe UI, sans-serif; max-width: 760px; margin: 40px auto; line-height: 1.5; color: #111; background: #fafafa; padding: 0 16px;">
-  <h1 style="margin-bottom: 0.25em;">Hermes Signal</h1>
-  <p style="color:#555; margin-top:0;">Agent process deep dives</p>
-  <p>High-authority talks and how-to writeups on AI agents changing engineering and business process — curated by Hermes, spoken as listenable episodes (NotebookLM overviews plus original talk audio).</p>
-  <p><strong>RSS feed:</strong><br>
-    <a href="./podcast.xml">https://caffeinatedjoe.github.io/caffeinatedClaw/podcast.xml</a><br>
-    <a href="https://joecoffey.me/caffeinatedClaw/podcast.xml">https://joecoffey.me/caffeinatedClaw/podcast.xml</a>
-  </p>
-  <p><img src="./cover.jpg" alt="Hermes Signal cover" width="280" height="280" style="border-radius: 12px;" /></p>
+<body>
+  <div class="site-shell">
+    <header class="site-header" data-site-header>
+      <div class="site-header__inner">
+        <a class="site-wordmark" href="https://joecoffey.me/">Joe Coffey</a>
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-nav-panel" data-nav-toggle>
+          <span class="sr-only">Menu</span>
+          <span class="nav-toggle__bar" aria-hidden="true"></span>
+          <span class="nav-toggle__bar" aria-hidden="true"></span>
+          <span class="nav-toggle__bar" aria-hidden="true"></span>
+        </button>
+        <nav id="site-nav-panel" class="site-nav" aria-label="Primary" data-nav-panel>
+          <a href="https://joecoffey.me/alternate/">Reading</a>
+          <a href="https://joecoffey.me/blog/">Blog</a>
+          <a href="https://joecoffey.me/projects/">Projects</a>
+          <a href="https://joecoffey.me/about/">About</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="site-main" id="main">
+      <div class="hs-page">
+
+        <section class="hs-hero" aria-labelledby="hs-title">
+          <img class="hs-hero__cover" src="./cover.jpg" alt="Hermes Signal cover art" width="112" height="112" />
+          <div class="hs-hero__text">
+            <p class="hs-eyebrow">Podcast</p>
+            <h1 id="hs-title">Hermes Signal</h1>
+            <p class="hs-hero__sub">Agent process deep dives — curated talks and write-ups, spoken.</p>
+            <div class="hs-actions">
+              <button type="button" class="btn btn--primary" id="play-latest" disabled>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>
+                <span>Play latest</span>
+              </button>
+              <a class="btn" href="./podcast.xml" type="application/rss+xml">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.6" cy="12.4" r="1.6" fill="currentColor"/><path d="M2 7.2a6.8 6.8 0 0 1 6.8 6.8M2 2.4A11.6 11.6 0 0 1 13.6 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span>Subscribe via RSS</span>
+              </a>
+              <button type="button" class="btn" id="copy-rss">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                <span id="copy-rss-label" aria-live="polite">Copy RSS link</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="hs-list-head" aria-labelledby="episodes-heading">
+          <div class="hs-list-head__row">
+            <h2 id="episodes-heading">Episodes</h2>
+            <span class="hs-count" id="episode-count" aria-live="polite">Loading…</span>
+          </div>
+          <label class="hs-search">
+            <span class="sr-only">Search episodes</span>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 12l3.6 3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <input type="search" id="episode-search" placeholder="Search episodes by title, topic, or source…" autocomplete="off" enterkeyhint="search" />
+            <button type="button" class="hs-search__clear" id="search-clear" aria-label="Clear search" hidden>&times;</button>
+          </label>
+        </section>
+
+        <p class="hs-status" id="feed-status">Loading episodes…</p>
+        <ol class="hs-episodes" id="episode-list" aria-label="Episodes, newest first"></ol>
+        <p class="hs-empty card" id="episode-empty" hidden>No episodes match that search.</p>
+
+        <div class="hs-more" id="more-wrap" hidden>
+          <button type="button" class="btn" id="show-more" aria-controls="episode-list"></button>
+        </div>
+
+        <noscript>
+          <p class="hs-status">The episode list needs JavaScript. You can still <a href="./podcast.xml">subscribe to the RSS feed</a> in any podcast app.</p>
+        </noscript>
+
+        <section class="hs-about card" aria-labelledby="about-heading">
+          <div>
+            <h2 id="about-heading">About the show</h2>
+            <p>High-authority talks and how-to write-ups on AI agents changing engineering and business process, curated by Hermes and spoken as listenable episodes: NotebookLM overviews plus original talk audio. Where we have it, each episode links back to its original source.</p>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <nav class="site-footer__links" aria-label="Site links">
+        <a href="https://github.com/caffeinatedjoe">GitHub</a>
+        <a href="https://joecoffey.me/feed.xml">Blog feed</a>
+        <a href="https://www.linkedin.com/in/joe-coffey-2232ab16">LinkedIn</a>
+      </nav>
+    </footer>
+  </div>
+
+  <div class="dock" id="dock" role="region" aria-label="Now playing" hidden>
+    <div class="dock__inner">
+      <div class="dock__controls">
+        <button type="button" class="dock__btn" id="dock-back" aria-label="Back 15 seconds">
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7.5 6 12 10V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="currentColor"/></svg>
+          <span class="dock__skip-label" aria-hidden="true">15</span>
+        </button>
+        <button type="button" class="dock__btn dock__btn--main" id="dock-toggle" aria-label="Play" aria-pressed="false">
+          <svg class="ico-play" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>
+          <svg class="ico-pause" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.8" y="3" width="3" height="10" rx="0.8" fill="currentColor"/><rect x="9.2" y="3" width="3" height="10" rx="0.8" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="dock__btn" id="dock-fwd" aria-label="Forward 30 seconds">
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2l4.5 4L12 10V7a5 5 0 1 0 5 5h2a7 7 0 1 1-7-7z" fill="currentColor"/></svg>
+          <span class="dock__skip-label" aria-hidden="true">30</span>
+        </button>
+      </div>
+      <div class="dock__info">
+        <p class="dock__kicker" id="dock-kicker">Up next</p>
+        <p class="dock__title" id="dock-title"></p>
+        <a class="dock__source" id="dock-source" href="#" target="_blank" rel="noopener" hidden></a>
+      </div>
+      <button type="button" class="dock__speed" id="dock-speed" aria-label="Playback speed 1×">1×</button>
+      <button type="button" class="dock__collapse" id="dock-collapse" aria-label="Collapse player" title="Collapse player" aria-controls="dock"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="dock__progress">
+        <span class="dock__time" id="dock-elapsed">0:00</span>
+        <input class="dock__seek" id="dock-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek" />
+        <span class="dock__time" id="dock-total">--:--</span>
+      </div>
+    </div>
+    <div class="dock__mini-progress" id="dock-mini-progress" aria-hidden="true" hidden><span class="dock__mini-fill" id="dock-mini-fill"></span></div>
+    <div class="dock__mini" id="dock-mini" hidden>
+      <button type="button" class="dock__mini-toggle" id="mini-toggle" aria-label="Play" aria-pressed="false">
+        <svg class="ico-play" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>
+        <svg class="ico-pause" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.8" y="3" width="3" height="10" rx="0.8" fill="currentColor"/><rect x="9.2" y="3" width="3" height="10" rx="0.8" fill="currentColor"/></svg>
+      </button>
+      <button type="button" class="dock__mini-title" id="mini-title" aria-label="Expand player" title="Expand player"></button>
+      <span class="dock__mini-time" id="mini-time">0:00 / --:--</span>
+      <button type="button" class="dock__expand" id="dock-expand" aria-label="Expand player" title="Expand player"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <audio id="player" preload="metadata"></audio>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var FEED_URL = "./podcast.xml";
+    var PAGE_SIZE = 15;
+    var ITUNES_NS = "http://www.itunes.com/dtds/podcast-1.0.dtd";
+    var SPEEDS = [1, 1.25, 1.5, 2];
+
+    var $ = function (id) { return document.getElementById(id); };
+    var listEl = $("episode-list");
+    var statusEl = $("feed-status");
+    var emptyEl = $("episode-empty");
+    var countEl = $("episode-count");
+    var moreWrap = $("more-wrap");
+    var moreBtn = $("show-more");
+    var searchEl = $("episode-search");
+    var clearBtn = $("search-clear");
+    var playLatestBtn = $("play-latest");
+
+    var episodes = [];
+    var showAll = false;
+    var query = "";
+
+    /* ---------------- Feed parsing ---------------- */
+
+    function text(parent, tag) {
+      var el = parent.getElementsByTagName(tag)[0];
+      return el ? (el.textContent || "").trim() : "";
+    }
+
+    function itunesText(item, tag) {
+      var els = item.getElementsByTagNameNS(ITUNES_NS, tag);
+      if (!els.length) els = item.getElementsByTagName("itunes:" + tag);
+      return els.length ? (els[0].textContent || "").trim() : "";
+    }
+
+    // A few early titles lost a space after a colon or before "AI"/"Competition".
+    function tidyTitle(t) {
+      return t
+        .replace(/:(?=[A-Za-z])/g, ": ")
+        .replace(/([a-z])(AI)\b/g, "$1 $2")
+        .replace(/AboutCompetition\b/g, "About Competition");
+    }
+
+    function cleanUrl(u) {
+      return u.replace(/[)\].,;:!?'"]+$/, "");
+    }
+
+    function normUrl(u) {
+      return cleanUrl(u).replace(/\/+$/, "").toLowerCase();
+    }
+
+    function domainOf(u) {
+      try {
+        var h = new URL(u).hostname.toLowerCase();
+        return h.replace(/^www\./, "");
+      } catch (e) {
+        return u;
+      }
+    }
+
+    var URL_RE = /https?:\/\/[^\s<>"']+/g;
+
+    // Pull every source URL out of the description and strip the raw
+    // "Source: …" / "also: …" tails so the prose reads cleanly.
+    function splitSources(desc) {
+      var sources = [];
+      var seen = {};
+      var m;
+      URL_RE.lastIndex = 0;
+      while ((m = URL_RE.exec(desc))) {
+        var u = cleanUrl(m[0]);
+        var key = normUrl(u);
+        if (!seen[key]) {
+          seen[key] = true;
+          sources.push({ url: u, domain: domainOf(u) });
+        }
+      }
+      var prose = desc
+        // Parenthetical URLs: "(https://…)", "(also https://…)"
+        .replace(/\(\s*(?:also[:,]?\s*)?https?:\/\/[^)]*\)/gi, "")
+        // Labelled tails: "Source: https://…", "Source audio: x.mp3", "also: https://…"
+        .replace(/\b(?:Sources?|Also)\s*(?:audio)?\s*:\s*(?:https?:\/\/[^\s]+|[^\s]+\.mp3)\.?/gi, "")
+        // Any remaining bare URL
+        .replace(URL_RE, "")
+        // Tidy leftovers
+        .replace(/\(\s*\)/g, "")
+        .replace(/[;,]\s*$/, ".")
+        .replace(/\s+([.,;:!?])/g, "$1")
+        .replace(/([.,;:])\1+/g, "$1")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+      return { prose: prose, sources: sources };
+    }
+
+    function parseFeedDuration(raw) {
+      if (!raw) return null;
+      raw = raw.trim();
+      if (/^0+$/.test(raw) || /^0*:?0*:?0*$/.test(raw.replace(/\s/g, ""))) return null;
+      var secs = 0;
+      if (/^\d+(\.\d+)?$/.test(raw)) {
+        secs = parseFloat(raw);
+      } else {
+        var parts = raw.split(":").map(Number);
+        if (parts.some(isNaN)) return null;
+        for (var i = 0; i < parts.length; i++) secs = secs * 60 + parts[i];
+      }
+      return secs > 0 ? secs : null;
+    }
+
+    function fmtTime(secs) {
+      if (!isFinite(secs) || secs < 0) return "--:--";
+      secs = Math.floor(secs);
+      var h = Math.floor(secs / 3600);
+      var m = Math.floor((secs % 3600) / 60);
+      var s = secs % 60;
+      var mm = h ? String(m).padStart(2, "0") : String(m);
+      return (h ? h + ":" : "") + mm + ":" + String(s).padStart(2, "0");
+    }
+
+    function fmtDurationLabel(secs) {
+      if (!secs) return "";
+      var mins = Math.round(secs / 60);
+      if (mins < 60) return mins + " min";
+      var h = Math.floor(mins / 60), m = mins % 60;
+      return h + " hr" + (m ? " " + m + " min" : "");
+    }
+
+    var dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+    function parseFeed(xmlText) {
+      var doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      if (doc.getElementsByTagName("parsererror").length) throw new Error("Feed XML did not parse");
+      var items = Array.prototype.slice.call(doc.getElementsByTagName("item"));
+      var eps = items.map(function (item, i) {
+        var enc = item.getElementsByTagName("enclosure")[0];
+        var audio = enc ? enc.getAttribute("url") : "";
+        var desc = text(item, "description");
+        var split = splitSources(desc);
+        var pub = text(item, "pubDate");
+        var t = Date.parse(pub);
+        var guid = text(item, "guid") || audio || String(i);
+        return {
+          id: guid,
+          title: tidyTitle(text(item, "title")) || "Untitled episode",
+          pub: pub,
+          time: isNaN(t) ? 0 : t,
+          order: i,
+          audio: audio,
+          desc: split.prose,
+          sources: split.sources,
+          duration: parseFeedDuration(itunesText(item, "duration"))
+        };
+      }).filter(function (e) { return !!e.audio; });
+
+      // Newest first; the feed's older block is stored oldest-first.
+      eps.sort(function (a, b) { return (b.time - a.time) || (a.order - b.order); });
+      eps.forEach(function (e, idx) {
+        e.index = idx;
+        e.searchText = [e.title, e.desc].concat(e.sources.map(function (s) { return s.domain + " " + s.url; }))
+          .join(" ").toLowerCase();
+      });
+      return eps;
+    }
+
+    /* ---------------- Rendering ---------------- */
+
+    function el(tag, cls, txt) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt != null) n.textContent = txt;
+      return n;
+    }
+
+    var PLAY_SVG = '<svg class="ico-play" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.8 2.8v10.4L13.2 8z" fill="currentColor"/></svg>' +
+      '<svg class="ico-pause" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.8" y="3" width="3" height="10" rx="0.8" fill="currentColor"/><rect x="9.2" y="3" width="3" height="10" rx="0.8" fill="currentColor"/></svg>';
+
+    function buildCard(ep) {
+      var li = el("li", "card ep");
+      li.dataset.ep = ep.id;
+
+      var btn = el("button", "ep__play");
+      btn.type = "button";
+      btn.innerHTML = PLAY_SVG;
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-label", "Play " + ep.title);
+      btn.addEventListener("click", function () { toggleEpisode(ep); });
+      li.appendChild(btn);
+
+      var body = el("div", "ep__body");
+      var head = el("div", "ep__head");
+      var h = el("h3", "ep__title", ep.title);
+      head.appendChild(h);
+
+      var meta = el("p", "ep__meta");
+      if (ep.time) {
+        var tm = el("time", null, dateFmt.format(new Date(ep.time)));
+        tm.dateTime = new Date(ep.time).toISOString();
+        meta.appendChild(tm);
+      }
+      var dur = el("span", "ep__dur");
+      dur.dataset.dur = ep.id;
+      meta.appendChild(dur);
+      var now = el("span", "ep__now", "");
+      now.hidden = true;
+      meta.appendChild(now);
+      head.appendChild(meta);
+      body.appendChild(head);
+
+      if (ep.desc) body.appendChild(el("p", "ep__desc", ep.desc));
+
+      if (ep.sources.length) {
+        var src = el("div", "ep__sources");
+        src.appendChild(el("span", "ep__sources-label", ep.sources.length > 1 ? "Sources" : "Source"));
+        var labels = {};
+        ep.sources.forEach(function (s) { labels[s.domain] = (labels[s.domain] || 0) + 1; });
+        var counts = {};
+        ep.sources.forEach(function (s) {
+          var a = el("a", "pill");
+          a.href = s.url;
+          a.target = "_blank";
+          a.rel = "noopener";
+          var label = s.domain;
+          if (labels[s.domain] > 1) { counts[s.domain] = (counts[s.domain] || 0) + 1; label += " " + counts[s.domain]; }
+          a.appendChild(document.createTextNode(label + " "));
+          var arr = el("span", "pill__arrow", "↗");
+          arr.setAttribute("aria-hidden", "true");
+          a.appendChild(arr);
+          a.setAttribute("aria-label", "Source: " + label + " (opens in a new tab)");
+          src.appendChild(a);
+        });
+        body.appendChild(src);
+      }
+
+      li.appendChild(body);
+      return li;
+    }
+
+    function matches(ep) {
+      if (!query) return true;
+      var terms = query.split(/\s+/).filter(Boolean);
+      return terms.every(function (t) { return ep.searchText.indexOf(t) !== -1; });
+    }
+
+    function render() {
+      var filtered = episodes.filter(matches);
+      var searching = !!query;
+      var visible = (searching || showAll) ? filtered : filtered.slice(0, PAGE_SIZE);
+
+      listEl.textContent = "";
+      var frag = document.createDocumentFragment();
+      visible.forEach(function (ep) { frag.appendChild(buildCard(ep)); });
+      listEl.appendChild(frag);
+
+      emptyEl.hidden = !(searching && filtered.length === 0);
+
+      var total = episodes.length;
+      if (searching) {
+        countEl.textContent = filtered.length + " of " + total + " episodes";
+      } else {
+        countEl.textContent = total + (total === 1 ? " episode" : " episodes");
+      }
+
+      if (!searching && total > PAGE_SIZE) {
+        moreWrap.hidden = false;
+        moreBtn.textContent = showAll ? "Show fewer episodes" : "Show all " + total + " episodes";
+        moreBtn.setAttribute("aria-expanded", showAll ? "true" : "false");
+      } else {
+        moreWrap.hidden = true;
+      }
+
+      var narrow = window.matchMedia("(max-width: 719px)").matches;
+      searchEl.placeholder = narrow ? "Search " + total + " episodes…" : "Search " + total + " episodes by title, topic, or source…";
+      refreshDurations();
+      syncPlayingState();
+    }
+
+    function refreshDurations() {
+      episodes.forEach(function (ep) {
+        var nodes = document.querySelectorAll('[data-dur="' + cssEscape(ep.id) + '"]');
+        nodes.forEach(function (d) {
+          var label = fmtDurationLabel(ep.duration);
+          var meta = d.parentElement;
+          var prevSep = d.previousElementSibling && d.previousElementSibling.classList.contains("sep") ? d.previousElementSibling : null;
+          if (label) {
+            d.textContent = label;
+            d.hidden = false;
+            if (!prevSep && d.previousElementSibling) {
+              var sep = el("span", "sep", "·");
+              sep.setAttribute("aria-hidden", "true");
+              meta.insertBefore(sep, d);
+            }
+          } else {
+            d.textContent = "";
+            d.hidden = true;
+            if (prevSep) prevSep.remove();
+          }
+        });
+      });
+    }
+
+    function cssEscape(s) {
+      return window.CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]/g, "\\$&");
+    }
+
+    /* ---------------- Player ---------------- */
+
+    var audio = $("player");
+    var dock = $("dock");
+    var dockToggle = $("dock-toggle");
+    var dockTitle = $("dock-title");
+    var dockKicker = $("dock-kicker");
+    var dockSource = $("dock-source");
+    var dockSeek = $("dock-seek");
+    var dockElapsed = $("dock-elapsed");
+    var dockTotal = $("dock-total");
+    var dockSpeed = $("dock-speed");
+    var dockInner = dock.querySelector(".dock__inner");
+    var dockMini = $("dock-mini");
+    var dockCollapse = $("dock-collapse");
+    var dockExpand = $("dock-expand");
+    var miniToggle = $("mini-toggle");
+    var miniTitle = $("mini-title");
+    var miniTime = $("mini-time");
+    var miniFill = $("dock-mini-fill");
+    var dockActivated = false;
+    var dockCollapsed = false;
+    var current = null;
+    var speedIdx = 0;
+    var seeking = false;
+
+    function loadEpisode(ep, autoplay) {
+      if (!current || current.id !== ep.id) {
+        current = ep;
+        audio.src = ep.audio;
+        audio.playbackRate = SPEEDS[speedIdx];
+        dockTitle.textContent = ep.title;
+        if (ep.sources.length) {
+          dockSource.hidden = false;
+          dockSource.href = ep.sources[0].url;
+          dockSource.textContent = "Source: " + ep.sources[0].domain + " ↗";
+        } else {
+          dockSource.hidden = true;
+        }
+        dockSeek.value = 0;
+        dockSeek.style.setProperty("--pct", "0%");
+        dockElapsed.textContent = "0:00";
+        dockTotal.textContent = ep.duration ? fmtTime(ep.duration) : "--:--";
+      }
+      miniTitle.textContent = ep.title;
+      if (autoplay) showDock();
+      if (autoplay) {
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () {});
+      }
+      syncPlayingState();
+    }
+
+
+    function showDock() {
+      var wasHidden = dock.hidden;
+      dockActivated = true;
+      dock.hidden = false;
+      document.body.classList.add("has-dock");
+      if (wasHidden) {
+        setCollapsed(false, false);
+        dock.classList.add("is-entering");
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { dock.classList.remove("is-entering"); });
+        });
+      }
+    }
+
+    function setCollapsed(collapsed, moveFocus) {
+      dockCollapsed = collapsed;
+      dockInner.hidden = collapsed;
+      dockMini.hidden = !collapsed;
+      $("dock-mini-progress").hidden = !collapsed;
+      document.body.classList.toggle("dock-mini", collapsed);
+      if (moveFocus) (collapsed ? dockExpand : dockCollapse).focus({ preventScroll: true });
+    }
+
+    dockCollapse.addEventListener("click", function () { setCollapsed(true, true); });
+    dockExpand.addEventListener("click", function () { setCollapsed(false, true); });
+    miniTitle.addEventListener("click", function () { setCollapsed(false, true); });
+    miniToggle.addEventListener("click", function () {
+      if (!current) return;
+      if (audio.paused) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+      else audio.pause();
+    });
+
+    function toggleEpisode(ep) {
+      showDock();
+      if (current && current.id === ep.id) {
+        if (audio.paused) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+        else audio.pause();
+      } else {
+        loadEpisode(ep, true);
+      }
+    }
+
+    function syncPlayingState() {
+      var playing = current && !audio.paused && !audio.ended;
+      dockToggle.setAttribute("aria-pressed", playing ? "true" : "false");
+      dockToggle.setAttribute("aria-label", playing ? "Pause" : "Play");
+      miniToggle.setAttribute("aria-pressed", playing ? "true" : "false");
+      miniToggle.setAttribute("aria-label", playing ? "Pause" : "Play");
+      dockKicker.textContent = !current ? "" : (playing ? "Now playing" : (audio.currentTime > 0 ? "Paused" : "Up next"));
+      Array.prototype.forEach.call(document.querySelectorAll(".ep"), function (li) {
+        var isCur = current && li.dataset.ep === current.id;
+        li.classList.toggle("is-current", !!isCur);
+        var b = li.querySelector(".ep__play");
+        var title = li.querySelector(".ep__title").textContent;
+        var on = isCur && playing;
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.setAttribute("aria-label", (on ? "Pause " : "Play ") + title);
+        var now = li.querySelector(".ep__now");
+        now.hidden = !isCur;
+        now.textContent = isCur ? (playing ? "Now playing" : (audio.currentTime > 0 ? "Paused" : "")) : "";
+        now.hidden = !isCur || !now.textContent;
+      });
+      var latest = episodes[0];
+      if (latest) {
+        var latestOn = current && current.id === latest.id && playing;
+        playLatestBtn.querySelector("span").textContent = latestOn ? "Pause latest" : "Play latest";
+        var plPath = playLatestBtn.querySelector("svg path");
+        if (plPath) plPath.setAttribute("d", latestOn ? "M4 2.8h2.8v10.4H4zm5.2 0H12v10.4H9.2z" : "M4.5 2.8v10.4L13 8z");
+      }
+    }
+
+    function updateProgress() {
+      var d = audio.duration;
+      var c = audio.currentTime || 0;
+      var md = (isFinite(d) && d > 0) ? d : (current && current.duration ? current.duration : 0);
+      miniFill.style.width = md ? Math.min(100, (c / md) * 100).toFixed(2) + "%" : "0%";
+      miniTime.textContent = fmtTime(c) + " / " + (md ? fmtTime(md) : "--:--");
+      dockElapsed.textContent = fmtTime(c);
+      if (isFinite(d) && d > 0) {
+        dockTotal.textContent = fmtTime(d);
+        if (!seeking) {
+          var pct = Math.min(100, (c / d) * 100);
+          dockSeek.value = Math.round((c / d) * 1000);
+          dockSeek.style.setProperty("--pct", pct + "%");
+        }
+        dockSeek.setAttribute("aria-valuetext", fmtTime(c) + " of " + fmtTime(d));
+      }
+    }
+
+    audio.addEventListener("loadedmetadata", function () {
+      if (current && isFinite(audio.duration) && audio.duration > 0) {
+        // Trust real media metadata over missing/bogus feed durations.
+        if (!current.duration || Math.abs(current.duration - audio.duration) > 2) {
+          current.duration = audio.duration;
+          refreshDurations();
+        }
+      }
+      updateProgress();
+    });
+    audio.addEventListener("durationchange", updateProgress);
+    audio.addEventListener("timeupdate", updateProgress);
+    ["play", "pause", "ended", "playing"].forEach(function (ev) { audio.addEventListener(ev, syncPlayingState); });
+    audio.addEventListener("error", function () {
+      dockKicker.textContent = "Couldn't load audio";
+    });
+
+    dockToggle.addEventListener("click", function () {
+      if (!current) return;
+      if (audio.paused) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+      else audio.pause();
+    });
+    $("dock-back").addEventListener("click", function () { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+    $("dock-fwd").addEventListener("click", function () {
+      var d = isFinite(audio.duration) ? audio.duration : Infinity;
+      audio.currentTime = Math.min(d, audio.currentTime + 30);
+    });
+    dockSpeed.addEventListener("click", function () {
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      audio.playbackRate = SPEEDS[speedIdx];
+      dockSpeed.textContent = SPEEDS[speedIdx] + "×";
+      dockSpeed.setAttribute("aria-label", "Playback speed " + SPEEDS[speedIdx] + "×");
+    });
+    dockSeek.addEventListener("input", function () {
+      seeking = true;
+      var d = audio.duration;
+      var pct = Number(dockSeek.value) / 10;
+      dockSeek.style.setProperty("--pct", pct + "%");
+      if (isFinite(d) && d > 0) dockElapsed.textContent = fmtTime((pct / 100) * d);
+    });
+    dockSeek.addEventListener("change", function () {
+      var d = audio.duration;
+      if (isFinite(d) && d > 0) audio.currentTime = (Number(dockSeek.value) / 1000) * d;
+      seeking = false;
+      updateProgress();
+    });
+
+    playLatestBtn.addEventListener("click", function () {
+      if (episodes[0]) toggleEpisode(episodes[0]);
+    });
+
+    /* ---------------- Search / show more ---------------- */
+
+    searchEl.addEventListener("input", function () {
+      query = searchEl.value.trim().toLowerCase();
+      clearBtn.hidden = !searchEl.value;
+      render();
+    });
+    clearBtn.addEventListener("click", function () {
+      searchEl.value = "";
+      query = "";
+      clearBtn.hidden = true;
+      render();
+      searchEl.focus();
+    });
+    window.matchMedia("(max-width: 719px)").addEventListener("change", function () { if (episodes.length) render(); });
+
+    moreBtn.addEventListener("click", function () {
+      showAll = !showAll;
+      render();
+      if (!showAll) $("episodes-heading").scrollIntoView({ block: "start" });
+    });
+
+    /* ---------------- Copy RSS ---------------- */
+
+    var copyBtn = $("copy-rss");
+    var copyLabel = $("copy-rss-label");
+    var copyTimer = null;
+    function feedAbsoluteUrl() { return new URL(FEED_URL, location.href).href; }
+    function fallbackCopy(str) {
+      var ta = document.createElement("textarea");
+      ta.value = str;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      ta.remove();
+      return ok;
+    }
+    copyBtn.addEventListener("click", function () {
+      var url = feedAbsoluteUrl();
+      var done = function (ok) {
+        copyLabel.textContent = ok ? "Copied" : "Copy failed";
+        copyBtn.classList.toggle("is-done", ok);
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(function () {
+          copyLabel.textContent = "Copy RSS link";
+          copyBtn.classList.remove("is-done");
+        }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(fallbackCopy(url)); });
+      } else {
+        done(fallbackCopy(url));
+      }
+    });
+
+    /* ---------------- Mobile nav (same behaviour as joecoffey.me) ---------------- */
+
+    (function () {
+      var toggle = document.querySelector("[data-nav-toggle]");
+      var panel = document.querySelector("[data-nav-panel]");
+      if (!toggle || !panel) return;
+      function closeNav() {
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.classList.remove("is-active");
+        panel.classList.remove("is-open");
+        document.body.classList.remove("nav-open");
+      }
+      toggle.addEventListener("click", function () {
+        var next = toggle.getAttribute("aria-expanded") !== "true";
+        toggle.setAttribute("aria-expanded", next ? "true" : "false");
+        toggle.classList.toggle("is-active", next);
+        panel.classList.toggle("is-open", next);
+        document.body.classList.toggle("nav-open", next);
+      });
+      panel.querySelectorAll("a").forEach(function (a) { a.addEventListener("click", closeNav); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeNav(); });
+    })();
+
+    /* ---------------- Boot ---------------- */
+
+    fetch(FEED_URL, { cache: "no-cache" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("Feed returned " + r.status);
+        return r.text();
+      })
+      .then(function (xml) {
+        episodes = parseFeed(xml);
+        statusEl.hidden = true;
+        render();
+        if (episodes.length) {
+          playLatestBtn.disabled = false;
+          // Pre-load the latest episode so Play works in one click.
+          loadEpisode(episodes[0], false);
+        } else {
+          statusEl.hidden = false;
+          statusEl.textContent = "No episodes yet.";
+          countEl.textContent = "0 episodes";
+        }
+        document.documentElement.dataset.feedReady = String(episodes.length);
+      })
+      .catch(function (err) {
+        statusEl.hidden = false;
+        statusEl.innerHTML = "";
+        statusEl.appendChild(document.createTextNode("Couldn't load the episode list. "));
+        var a = el("a", null, "Open the RSS feed");
+        a.href = FEED_URL;
+        statusEl.appendChild(a);
+        countEl.textContent = "Unavailable";
+        if (window.console) console.warn(err);
+      });
+  })();
+  </script>
 </body>
 </html>
