@@ -1,0 +1,111 @@
+name: Genesis feed refresh
+
+# Weekly rebuild of genesis/podcast.xml from the Cornerstone Bible Church
+# Genesis series on Subsplash. The feed only points at the church's files.
+# build_feed.py goes through Subsplash's public proxy and never prints a token.
+
+on:
+  schedule:
+    - cron: "0 15 * * 3" # Wednesdays 15:00 UTC (7 AM PST)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: genesis-feed
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build feed
+        id: build
+        run: |
+          cp genesis/podcast.xml "$RUNNER_TEMP/old.xml"
+          python3 genesis/build_feed.py
+          if git diff --quiet -- genesis/podcast.xml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Feed unchanged."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- genesis/podcast.xml
+          fi
+
+      - name: Commit and push
+        if: steps.build.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add genesis/podcast.xml
+          git commit -m "Refresh Genesis sermon feed"
+          git push
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      # Pushes made with GITHUB_TOKEN may not start a legacy Pages build, so request one.
+      - name: Wait for Pages
+        if: steps.build.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" > /dev/null || echo "Pages build request failed; waiting for the push-triggered build."
+          for i in $(seq 1 40); do
+            read -r status commit < <(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '.status + " " + .commit')
+            echo "Pages: $status $commit"
+            if [ "$status" = "built" ] && [ "$commit" = "$sha" ]; then exit 0; fi
+            if [ "$status" = "errored" ] && [ "$commit" = "$sha" ]; then echo "Pages build errored"; exit 1; fi
+            sleep 15
+          done
+          echo "Pages did not finish building $sha in 10 minutes"; exit 1
+
+      - name: Verify live feed
+        env:
+          CHANGED: ${{ steps.build.outputs.changed }}
+        run: |
+          python3 - <<'PY'
+          import os, sys, time, urllib.request, xml.etree.ElementTree as ET
+          FEED = "https://joecoffey.me/caffeinatedClaw/genesis/podcast.xml"
+          UA = {"User-Agent": "Mozilla/5.0 (caffeinatedClaw genesis feed check)"}
+
+          def enclosures(xml):
+              return {e.get("url") for e in ET.fromstring(xml).iter("enclosure")}
+
+          local = open("genesis/podcast.xml", "rb").read()
+          want = enclosures(local)
+          for attempt in range(10):
+              req = urllib.request.Request(f"{FEED}?t={int(time.time())}", headers=UA)
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  assert r.status == 200, f"feed returned {r.status}"
+                  live = r.read()
+              got = enclosures(live)  # raises if the XML does not parse
+              if got == want:
+                  break
+              print(f"Live feed not updated yet (attempt {attempt + 1}); waiting for the CDN")
+              time.sleep(30)
+          else:
+              sys.exit("Live feed does not match the committed podcast.xml")
+          print(f"Live feed OK: HTTP 200, valid XML, {len(got)} episodes")
+
+          if os.environ["CHANGED"] != "true":
+              sys.exit(0)
+          new = sorted(want - enclosures(open(os.environ["RUNNER_TEMP"] + "/old.xml", "rb").read()))
+          bad = []
+          for url in new:
+              req = urllib.request.Request(url, headers={**UA, "Range": "bytes=0-0"})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      code = r.status
+              except urllib.error.HTTPError as e:
+                  code = e.code
+              print(f"  {code} {url}")
+              if code not in (200, 206):
+                  bad.append(url)
+          if bad:
+              sys.exit(f"{len(bad)} new media URL(s) did not return 200")
+          print(f"{len(new)} new media URL(s) OK")
+          PY
